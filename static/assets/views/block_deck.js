@@ -18,6 +18,20 @@ window.BlockDeck = {
       if (!rows.length) return "这组没有交替频率";
       return rows.map((item) => item.label).join("  ");
     },
+    versionState() {
+      const state = this.preview && this.preview.version_state;
+      if (state === "registered") return "已登记";
+      if (state === "unregistered") return "未登记";
+      if (state === "bad") return "版本戳读不断";
+      return "";
+    },
+    versionBlocked() {
+      return !!this.preview && this.preview.version_registered === false;
+    },
+    deliveryLabel() {
+      if (!this.preview) return "";
+      return this.preview.deliverable ? "可交割" : "不可交割";
+    },
   },
   methods: {
     bitHint(block) {
@@ -36,6 +50,8 @@ window.BlockDeck = {
       <div class="composer">
         <label>带号</label>
         <input v-model="form.reel_no" maxlength="40" />
+        <label>版本戳字节</label>
+        <input v-model="form.version_stamp" maxlength="4" placeholder="一个字节十六进制，如 01" />
         <label>分组十六进制</label>
         <textarea v-model="form.hex_body" spellcheck="false" placeholder="四块信息字，或带校验字的 28 位"></textarea>
         <label>备注</label>
@@ -45,11 +61,16 @@ window.BlockDeck = {
           <button v-if="showPush" class="primary" type="button" :disabled="busy" @click="$emit('push')">送入播出</button>
         </div>
       </div>
-      <div class="summary" v-if="preview">
+      <div class="summary" v-if="preview" :class="{ 'version-blocked': versionBlocked }">
         <div>
           <b>{{ preview.group_code || '未解出' }}</b>
           <span v-if="preview.pi_hex"> · {{ preview.pi_hex }} {{ preview.call_name }}</span>
           <span v-if="preview.pty_name"> · {{ preview.pty_name }}</span>
+        </div>
+        <div class="sub version-row" v-if="preview.version_stamp">
+          <span>版本戳 {{ preview.version_stamp }}</span>
+          <span class="chip" :class="preview.version_registered ? 'good' : 'bad'">{{ versionState }}</span>
+          <span class="chip" :class="preview.deliverable ? 'good' : 'bad'">{{ deliveryLabel }}</span>
         </div>
         <div class="sub">
           {{ preview.crc_label || '还没有校验' }}

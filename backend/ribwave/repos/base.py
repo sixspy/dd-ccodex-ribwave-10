@@ -95,11 +95,70 @@ CREATE TABLE IF NOT EXISTS tx_power (
     sampled_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS version_registry (
+    stamp TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    note TEXT NOT NULL,
+    registered_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS version_rejects (
+    id INTEGER PRIMARY KEY,
+    stamp TEXT NOT NULL,
+    reel_no TEXT NOT NULL,
+    badge TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    rejected_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS ix_reels_time ON incoming_reels(received_at);
 CREATE INDEX IF NOT EXISTS ix_air_pi ON on_air_slots(pi_hex, aired_at);
 CREATE INDEX IF NOT EXISTS ix_session_exp ON session_tokens(expires_at);
 CREATE INDEX IF NOT EXISTS ix_power_site ON tx_power(site_code, sampled_at);
+CREATE INDEX IF NOT EXISTS ix_version_reject_stamp ON version_rejects(stamp, rejected_at);
 """
+
+# 旧库补列：版本戳字节与它是否已登记。SQLite 没有 ADD COLUMN IF NOT EXISTS，
+# 由连接层按需补，避免冷启动时因为缺列就整条推进失败。
+COLUMN_PATCHES = (
+    ("incoming_reels", "version_stamp", "TEXT NOT NULL DEFAULT ''"),
+    ("incoming_reels", "version_registered", "INTEGER NOT NULL DEFAULT 0"),
+    ("on_air_slots", "version_stamp", "TEXT NOT NULL DEFAULT ''"),
+    ("on_air_slots", "version_registered", "INTEGER NOT NULL DEFAULT 1"),
+)
+
+# 库级兜底：任何一条写入 on_air_slots 的版本戳若不是协议表已登记项，
+# 触发器直接拒绝。这条与用例层共用 version_registry，而不是另写一份清单，
+# 保证正式播出册这一面永远和版本准入面同源。
+GUARDS = (
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_on_air_version_registered
+    BEFORE INSERT ON on_air_slots
+    FOR EACH ROW
+    WHEN NEW.version_registered = 0
+      OR NOT EXISTS (SELECT 1 FROM version_registry WHERE stamp = NEW.version_stamp)
+    BEGIN
+        SELECT RAISE(ABORT, 'VERSION_UNREGISTERED');
+    END;
+    """,
+)
+
+
+def _apply_pragmas(con: sqlite3.Connection) -> None:
+    con.execute("PRAGMA foreign_keys = ON")
+
+
+def _ensure_columns(con: sqlite3.Connection) -> None:
+    for table, column, decl in COLUMN_PATCHES:
+        existing = {row[1] for row in con.execute(f"PRAGMA table_info({table})").fetchall()}
+        if column in existing:
+            continue
+        con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+
+def _ensure_guards(con: sqlite3.Connection) -> None:
+    for statement in GUARDS:
+        con.execute(statement)
 
 
 def row_dict(row: sqlite3.Row | None) -> dict | None:
@@ -115,10 +174,12 @@ class DeskConnection:
 
     def __enter__(self) -> DeskConnection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._con = sqlite3.connect(self.path)
+        self._con = sqlite3.connect(self.path, timeout=30.0)
         self._con.row_factory = sqlite3.Row
-        self._con.execute("PRAGMA foreign_keys = ON")
+        _apply_pragmas(self._con)
         self._con.executescript(SCHEMA)
+        _ensure_columns(self._con)
+        _ensure_guards(self._con)
         return self
 
     def __exit__(self, exc_type, exc, tb) -> bool:

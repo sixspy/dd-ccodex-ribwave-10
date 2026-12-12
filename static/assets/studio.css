@@ -173,6 +173,8 @@ textarea { min-height: 96px; resize: vertical; }
   gap: 4px;
 }
 .summary b { color: var(--teal); font-weight: 650; }
+.summary.version-blocked { border-color: var(--coral); box-shadow: inset 3px 0 0 var(--coral); }
+.version-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .reasons { margin: 0; padding-left: 18px; color: var(--coral); }
 .blocks {
   display: grid;
@@ -250,7 +252,7 @@ textarea { min-height: 96px; resize: vertical; }
 }
 .stack-rail {
   display: grid;
-  grid-template-rows: 0.9fr 1.1fr 0.9fr;
+  grid-template-rows: 0.8fr 1fr 0.6fr 0.8fr;
   min-height: 0;
   overflow: hidden;
 }

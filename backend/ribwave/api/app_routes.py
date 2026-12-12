@@ -51,7 +51,13 @@ def build_router(settings: Settings):
     @router.post("/api/studio/push")
     def studio_push(body: PushBody, staff: dict = Depends(require_staff)) -> dict:
         try:
-            return submit.push(staff["badge"], body.reel_no, body.hex_body, body.note)
+            return submit.push(
+                staff["badge"],
+                body.reel_no,
+                body.hex_body,
+                body.note,
+                version_stamp=body.version_stamp or None,
+            )
         except DeskFault as exc:
             raise HTTPException(exc.status, exc.text) from exc
 
@@ -59,7 +65,7 @@ def build_router(settings: Settings):
     def studio_decode(body: DecodeBody, staff: dict = Depends(require_staff)) -> dict:
         del staff
         with DeskConnection(settings.db_path) as con:
-            return preview.run(con, body.hex_body)
+            return preview.run(con, body.hex_body, body.version_stamp or None)
 
     @router.get("/api/studio/on-air")
     def studio_on_air(staff: dict = Depends(require_staff)) -> list:
@@ -75,6 +81,14 @@ def build_router(settings: Settings):
     def studio_power(staff: dict = Depends(require_staff)) -> list:
         del staff
         return boards.power_needles()
+
+    @router.get("/api/studio/versions")
+    def studio_versions(staff: dict = Depends(require_staff)) -> dict:
+        del staff
+        return {
+            "registered": boards.version_registry(),
+            "rejects": boards.version_rejects(),
+        }
 
     return router
 

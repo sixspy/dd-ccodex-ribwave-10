@@ -31,8 +31,12 @@ uvicorn ribwave.app:app --host 127.0.0.1 --port 15211
 - `POST /api/studio/login` 工号和口令
 - `GET /api/studio/me`
 - `GET /api/studio/reels`
-- `POST /api/studio/push` 带号、十六进制、备注
-- `POST /api/studio/decode`
+- `POST /api/studio/push` 带号、十六进制、备注、版本戳字节
+- `POST /api/studio/decode` 十六进制、版本戳字节
 - `GET /api/studio/on-air`
 - `GET /api/studio/scrap`
 - `GET /api/studio/power`
+- `GET /api/studio/versions` 协议表已登记戳与未知版本拒收数
+
+版本戳字节不在协议表已登记列表内时，按甲路径整帧丢弃：正式播出册零增，
+只递增未知版本拒收数，不保留载荷副本。详见 `CUTS.md` 切口 10。

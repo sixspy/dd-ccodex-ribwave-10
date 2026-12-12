@@ -15,7 +15,8 @@ createApp({
     const power = ref([]);
     const preview = ref(null);
     const selectedId = ref(0);
-    const form = ref({ reel_no: "JW-LIVE-01", hex_body: "", note: "" });
+    const versions = ref({ registered: [], rejects: { total: 0, by_stamp: [], recent: [] } });
+    const form = ref({ reel_no: "JW-LIVE-01", version_stamp: "", hex_body: "", note: "" });
 
     function authHeaders() {
       return {
@@ -53,6 +54,7 @@ createApp({
       onAir.value = await api("/api/studio/on-air");
       scrap.value = await api("/api/studio/scrap");
       power.value = await api("/api/studio/power");
+      versions.value = await api("/api/studio/versions");
     }
 
     async function doLogin() {
@@ -81,10 +83,10 @@ createApp({
       localStorage.removeItem("ribwave.token");
     }
 
-    async function decodeHex(hexBody) {
+    async function decodeHex(hexBody, versionStamp) {
       preview.value = await api("/api/studio/decode", {
         method: "POST",
-        body: JSON.stringify({ hex_body: hexBody }),
+        body: JSON.stringify({ hex_body: hexBody, version_stamp: versionStamp || "" }),
       });
     }
 
@@ -92,11 +94,12 @@ createApp({
       selectedId.value = row.id;
       form.value = {
         reel_no: row.reel_no,
+        version_stamp: row.version_stamp || "",
         hex_body: row.hex_body,
         note: row.note || "",
       };
       try {
-        await decodeHex(row.hex_body);
+        await decodeHex(row.hex_body, row.version_stamp);
       } catch (error) {
         err.value = error.message || "解码没有完成";
       }
@@ -106,7 +109,7 @@ createApp({
       err.value = "";
       busy.value = true;
       try {
-        await decodeHex(form.value.hex_body);
+        await decodeHex(form.value.hex_body, form.value.version_stamp);
       } catch (error) {
         err.value = error.message || "解码没有完成";
       } finally {
@@ -120,12 +123,23 @@ createApp({
       try {
         const result = await api("/api/studio/push", {
           method: "POST",
-          body: JSON.stringify(form.value),
+          body: JSON.stringify({
+            reel_no: form.value.reel_no,
+            hex_body: form.value.hex_body,
+            note: form.value.note,
+            version_stamp: form.value.version_stamp || "",
+          }),
         });
         preview.value = result.preview;
         await refresh();
-        const found = reels.value.find((row) => row.reel_no === form.value.reel_no);
-        if (found) selectedId.value = found.id;
+        if (result.version_reject) {
+          err.value =
+            "版本戳 " + (result.preview.version_stamp || "?") +
+            " 未在协议表登记，整帧已丢弃，未知版本拒收数 " + result.version_total;
+        } else {
+          const found = reels.value.find((row) => row.reel_no === form.value.reel_no);
+          if (found) selectedId.value = found.id;
+        }
       } catch (error) {
         err.value = error.message || "推进没有完成";
       } finally {
@@ -144,7 +158,7 @@ createApp({
     });
 
     return {
-      token, user, badge, pin, err, busy, reels, onAir, scrap, power,
+      token, user, badge, pin, err, busy, reels, onAir, scrap, power, versions,
       preview, selectedId, form, doLogin, logout, pick, decode, push,
     };
   },
@@ -185,7 +199,7 @@ createApp({
           @decode="decode"
           @push="push"
         ></block-deck>
-        <meter-rail :power="power" :on-air="onAir" :scrap="scrap"></meter-rail>
+        <meter-rail :power="power" :on-air="onAir" :scrap="scrap" :versions="versions"></meter-rail>
       </main>
     </div>
   `,

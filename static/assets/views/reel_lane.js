@@ -14,6 +14,10 @@ window.ReelLane = {
       if (!text) return "";
       return String(text).replace("T", " ").replace("+00:00", "");
     },
+    versionChip(row) {
+      if (!row.version_stamp) return "";
+      return "戳 " + row.version_stamp;
+    },
   },
   template: `
     <aside class="lane">
@@ -32,6 +36,7 @@ window.ReelLane = {
           <span class="tick">{{ clock(row.received_at) }}</span>
           <strong>{{ row.reel_no }}</strong>
           <em class="chip" :class="row.verdict === 'aired' ? 'good' : 'bad'">{{ label(row.verdict) }}</em>
+          <em class="chip" v-if="row.version_stamp" :class="row.version_registered ? 'good' : 'bad'">{{ versionChip(row) }}</em>
           <span class="meta">{{ row.pi_hex || '----' }} · {{ row.group_label || '未解' }} · {{ row.badge }}</span>
           <span class="ps">{{ row.ps_text || row.note || '没有备注' }}</span>
         </button>

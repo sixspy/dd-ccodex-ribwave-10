@@ -18,12 +18,15 @@ class ReelRepo:
         pi_hex: str,
         group_label: str,
         ps_text: str,
+        version_stamp: str = "",
+        version_registered: int = 0,
     ) -> dict:
         cur = con.execute(
             """
             INSERT INTO incoming_reels(
-                reel_no, hex_body, note, badge, received_at, verdict, pi_hex, group_label, ps_text
-            ) VALUES (?,?,?,?,?,?,?,?,?)
+                reel_no, hex_body, note, badge, received_at, verdict, pi_hex, group_label, ps_text,
+                version_stamp, version_registered
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 reel_no,
@@ -35,6 +38,8 @@ class ReelRepo:
                 pi_hex,
                 group_label,
                 ps_text,
+                version_stamp,
+                int(version_registered),
             ),
         )
         row = con.one("SELECT * FROM incoming_reels WHERE id = ?", (int(cur.lastrowid),))

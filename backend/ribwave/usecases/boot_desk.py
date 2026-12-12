@@ -12,6 +12,8 @@ from ribwave.repos.base import DeskConnection
 from ribwave.repos.pi_repo import PiRepo
 from ribwave.repos.power_repo import PowerRepo
 from ribwave.repos.staff_repo import StaffRepo
+from ribwave.repos.version_repo import VersionRepo
+from ribwave.rds.cuts import cut_10_version_stamp as version_gate
 from ribwave.security.passwords import hash_pin
 from ribwave.usecases.submit_reel import SubmitReel
 
@@ -22,11 +24,20 @@ class BootDesk:
         self.staff = StaffRepo()
         self.programs = PiRepo()
         self.power = PowerRepo()
+        self.versions = VersionRepo()
         self.submit = SubmitReel(settings)
         self.codec = GroupCodec()
 
     def ensure(self) -> None:
         with DeskConnection(self.settings.db_path) as con:
+            # 协议表每次启动都补齐已登记项，旧库升级也能拿到版本准入基线。
+            for entry in version_gate.SUPPORTED:
+                self.versions.register(
+                    con,
+                    stamp=entry["stamp"],
+                    label=entry["label"],
+                    note=entry.get("note", ""),
+                )
             if self.staff.count(con) > 0:
                 return
             payload = self._read_fixture()
@@ -90,6 +101,7 @@ class BootDesk:
                 hex_body=rendered,
                 note=str(spec.get("note") or ""),
                 when=moment,
+                version_stamp=spec.get("version_stamp"),
             )
 
     def _build_group(self, spec: dict):

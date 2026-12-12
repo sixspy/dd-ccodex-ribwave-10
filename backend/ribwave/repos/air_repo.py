@@ -11,9 +11,10 @@ class AirRepo:
         cur = con.execute(
             """
             INSERT INTO on_air_slots(
-                reel_id, pi_hex, group_code, group_type, version, pty, pty_name, tp, ta, music,
+                reel_id, pi_hex, group_code, group_type, version, version_stamp, version_registered,
+                pty, pty_name, tp, ta, music,
                 segment_addr, segment_text, af_codes, af_text, encoder_lane, crc_mode, aired_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 int(fields["reel_id"]),
@@ -21,6 +22,8 @@ class AirRepo:
                 fields["group_code"],
                 int(fields["group_type"]),
                 fields["version"],
+                fields.get("version_stamp", ""),
+                int(fields.get("version_registered", 1)),
                 int(fields["pty"]),
                 fields["pty_name"],
                 int(fields["tp"]),

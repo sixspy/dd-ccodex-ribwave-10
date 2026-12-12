@@ -17,6 +17,7 @@ from ribwave.repos.pi_repo import PiRepo
 from ribwave.repos.power_repo import PowerRepo
 from ribwave.repos.reel_repo import ReelRepo
 from ribwave.repos.scrap_repo import ScrapRepo
+from ribwave.repos.version_repo import VersionRepo
 
 
 class StudioBoards:
@@ -27,10 +28,16 @@ class StudioBoards:
         self.scrap = ScrapRepo()
         self.power = PowerRepo()
         self.programs = PiRepo()
+        self.versions = VersionRepo()
 
     def reel_timeline(self) -> list[dict]:
         with DeskConnection(self.settings.db_path) as con:
-            return self.reels.list_recent(con)
+            rows = self.reels.list_recent(con)
+        for row in rows:
+            registered = int(row.get("version_registered", 0))
+            row["version_registered"] = registered
+            row["version_state"] = "registered" if registered else "unregistered"
+        return rows
 
     def on_air(self) -> list[dict]:
         with DeskConnection(self.settings.db_path) as con:
@@ -58,6 +65,18 @@ class StudioBoards:
     def power_needles(self) -> list[dict]:
         with DeskConnection(self.settings.db_path) as con:
             return [needle.as_dict() for needle in self.power.list_latest(con)]
+
+    def version_registry(self) -> list[dict]:
+        with DeskConnection(self.settings.db_path) as con:
+            return self.versions.registered(con)
+
+    def version_rejects(self) -> dict:
+        with DeskConnection(self.settings.db_path) as con:
+            return {
+                "total": self.versions.reject_total(con),
+                "by_stamp": self.versions.reject_counts(con),
+                "recent": self.versions.recent_rejects(con),
+            }
 
 
 def _assemble(slots: list[AirSlot]) -> tuple[dict[str, PsBuffer], dict[str, AfPlan], dict[tuple[str, str], RtBuffer]]:

@@ -3,6 +3,7 @@ window.MeterRail = {
     power: { type: Array, default: () => [] },
     onAir: { type: Array, default: () => [] },
     scrap: { type: Array, default: () => [] },
+    versions: { type: Object, default: () => ({ registered: [], rejects: { total: 0, by_stamp: [] } }) },
   },
   computed: {
     aired() {
@@ -15,6 +16,12 @@ window.MeterRail = {
         rows.push(slot);
       }
       return rows.slice(0, 40);
+    },
+    rejectTotal() {
+      return (this.versions && this.versions.rejects && this.versions.rejects.total) || 0;
+    },
+    rejectRows() {
+      return (this.versions && this.versions.rejects && this.versions.rejects.by_stamp) || [];
     },
   },
   methods: {
@@ -48,7 +55,10 @@ window.MeterRail = {
         <header class="rail-head"><h2>在播册</h2></header>
         <div class="rail-scroll book-grid">
           <article v-for="slot in aired" :key="slot.id" class="slot-card">
-            <strong>{{ slot.call_name || slot.pi_hex }} · {{ slot.group_code }}</strong>
+            <div class="row" style="justify-content: space-between">
+              <strong>{{ slot.call_name || slot.pi_hex }} · {{ slot.group_code }}</strong>
+              <em class="chip" :class="slot.version_registered === 0 ? 'bad' : 'good'" v-if="slot.version_stamp">戳 {{ slot.version_stamp }}</em>
+            </div>
             <span class="sub">{{ slot.encoder_lane }} · {{ slot.pty_name }} {{ music(slot) }}</span>
             <span class="ps" v-if="slot.ps_assembled">节目名 {{ slot.ps_assembled }}</span>
             <span class="ps" v-else-if="slot.segment_text">{{ slot.segment_text }}</span>
@@ -57,6 +67,19 @@ window.MeterRail = {
             </div>
           </article>
           <p v-if="!aired.length" class="empty">正式播出册还是空的</p>
+        </div>
+      </section>
+      <section class="rail-block">
+        <header class="rail-head">
+          <h2>未知版本拒收</h2>
+          <span class="sub">共 {{ rejectTotal }} 条</span>
+        </header>
+        <div class="rail-scroll">
+          <article v-for="row in rejectRows" :key="row.stamp" class="scrap-card">
+            <strong>版本戳 {{ row.stamp }}</strong>
+            <span class="ps">{{ row.n }} 条 · 末次 {{ row.last_at }}</span>
+          </article>
+          <p v-if="!rejectRows.length" class="empty">还没有拒收记录</p>
         </div>
       </section>
       <section class="rail-block">

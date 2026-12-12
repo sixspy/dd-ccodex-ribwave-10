@@ -14,7 +14,9 @@ class PushBody(BaseModel):
     reel_no: str = Field(min_length=1, max_length=40)
     hex_body: str = Field(default="", max_length=800)
     note: str = Field(default="", max_length=200)
+    version_stamp: str = Field(default="", max_length=4)
 
 
 class DecodeBody(BaseModel):
     hex_body: str = Field(default="", max_length=800)
+    version_stamp: str = Field(default="", max_length=4)

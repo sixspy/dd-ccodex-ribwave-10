@@ -55,6 +55,7 @@ class RdsGroup:
     crc_mode: str
     reports: tuple[BlockReport, ...]
     uecp: dict | None = None
+    version_stamp: str = "01"
 
     @property
     def pi_hex(self) -> str:
@@ -77,6 +78,7 @@ class RdsGroup:
             "blocks": [f"{word:04X}" for word in self.blocks],
             "checks": [f"{word:03X}" for word in self.checks],
             "crc_mode": self.crc_mode,
+            "version_stamp": self.version_stamp,
             "reports": [item.as_dict() for item in self.reports],
             "uecp": self.uecp,
         }
@@ -102,6 +104,8 @@ class AirSlot:
     encoder_lane: str
     crc_mode: str
     aired_at: str
+    version_stamp: str = ""
+    version_registered: int = 1
     call_name: str = ""
     site_code: str = ""
     ps_assembled: str = ""
@@ -129,6 +133,8 @@ class AirSlot:
             encoder_lane=str(row["encoder_lane"]),
             crc_mode=str(row["crc_mode"]),
             aired_at=str(row["aired_at"]),
+            version_stamp=str(row.get("version_stamp", "")),
+            version_registered=int(row.get("version_registered", 1)),
             call_name=str(row.get("call_name", "")),
             site_code=str(row.get("site_code", "")),
             ps_assembled=str(row.get("ps_assembled", "")),
@@ -144,6 +150,8 @@ class AirSlot:
             "group_code": self.group_code,
             "group_type": self.group_type,
             "version": self.version,
+            "version_stamp": self.version_stamp,
+            "version_registered": self.version_registered,
             "pty": self.pty,
             "pty_name": self.pty_name,
             "tp": self.tp,
